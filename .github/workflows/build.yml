@@ -1,0 +1,215 @@
+# Builds V0LT on every push and pull request: the engine's tests, then Windows (VST3), the Mac (VST3, AU,
+# standalone app; Apple Silicon and Intel in one) and Linux (VST3, LV2, standalone), each checked by pluginval
+# (Windows, Linux) or auval (Mac).
+#
+# Releases happen by themselves: when main gets a version number (VERSION) that has no release yet, the downloads
+# (the version in their names) are published as release v<version> with that version's notes from CHANGES.md, and
+# the release is announced in Discord (the secret DISCORD_WEBHOOK_V0LT: a webhook of the news channel; skipped
+# without it). Pull requests only build and test, they never publish.
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# (a newer push to a pull request stops the older run)
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LINUX_DEPS: >-
+    libasound2-dev libjack-jackd2-dev libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev
+    libxcomposite-dev libxrender-dev libfreetype-dev libfontconfig1-dev libgl1-mesa-dev
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          v=$(tr -d ' \r\n' < VERSION)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "${{ github.event_name }}" != "pull_request" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            if [ -z "$(git ls-remote --tags origin "refs/tags/v$v")" ]; then release=true; fi
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "version $v, release: $release"
+
+  # the engine's tests (tests/core_tests.cpp), without JUCE, also under the address and undefined-behaviour sanitizers:
+  # the pitch detector, whole calibrations against a simulated interface and VCO (and the failures it must catch),
+  # gates, voices, triggers, clocks, resets, LFOs, envelopes, disarmed outputs, every block size
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release && cmake --build build-tests --parallel 4
+      - name: run
+        run: build-tests/core_tests
+      - name: sanitizers
+        run: cmake -S tests -B build-asan -DCMAKE_BUILD_TYPE=Debug -DV0LT_ASAN=ON && cmake --build build-asan --parallel 4 && build-asan/core_tests
+
+  build:
+    needs: [version, tests]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+          - os: macos-15-intel
+            name: macOS
+          - os: ubuntu-22.04
+            name: Linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
+
+      - name: configure
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            cmake -B build -DCMAKE_BUILD_TYPE=Release -DV0LT_SNAPSHOT=ON
+          else
+            cmake -B build -DCMAKE_BUILD_TYPE=Release
+          fi
+
+      - name: build
+        shell: bash
+        run: cmake --build build --config Release --parallel 4
+
+      - name: self test (Linux)
+        # the processor: the setups, MIDI to volts, ARM, the state's round trip, the layouts and a whole calibration
+        # through the processor against a simulated interface and VCO - on a stack as small as a Windows thread's (1 MB)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: ulimit -s 900 && xvfb-run -a build/V0ltShot_artefacts/Release/V0ltShot --selftest
+
+      - name: pluginval (Windows)
+        # the plugin checked as a host would: loading, parameters fuzzed, state saved and restored, the editor
+        # opened, every buffer size and rate (Tracktion's pluginval, strictness 8)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $p = Start-Process -FilePath pluginval/pluginval.exe -ArgumentList '--strictness-level','8','--timeout-ms','600000','--output-dir','pluginval-log','--validate','"build/V0lt_artefacts/Release/VST3/V0LT.vst3"' -Wait -PassThru -NoNewWindow
+          Get-ChildItem pluginval-log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName | Select-Object -Last 60 }
+          if ($p.ExitCode -ne 0) { throw "pluginval failed ($($p.ExitCode))" }
+
+      - name: pluginval (Linux)
+        # up to three tries: pluginval's own VST3 host can crash by itself at the end of its parameter fuzz test
+        # (Tracktion/pluginval#177); a plugin that really fails, fails all three
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip
+          unzip -q pluginval.zip
+          for i in 1 2 3; do
+            xvfb-run -a ./pluginval --strictness-level 8 --timeout-ms 600000 --validate "build/V0lt_artefacts/Release/VST3/V0LT.vst3" && exit 0
+            echo "::warning::pluginval try $i did not pass"
+          done
+          exit 1
+
+      - name: auval (macOS)
+        # the Audio Unit checked as Logic and Ableton check it (informative)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build/V0lt_artefacts/Release/AU/V0LT.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumu V0lt Swtd
+
+      - name: package
+        shell: bash
+        run: |
+          a="build/V0lt_artefacts/Release"
+          mkdir -p dist
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            # (the VST3 only: no standalone .exe, which Windows Defender likes to flag)
+            o="V0LT-$V-Windows-VST3"
+            mkdir -p "$o"
+            cp -R "$a/VST3/V0LT.vst3" "$o/"
+            cp README.md CHANGES.md "$o/"
+            7z a "dist/$o.zip" "$o" > /dev/null
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            o="V0LT-$V-macOS"
+            mkdir -p "$o"
+            cp -R "$a/VST3/V0LT.vst3" "$a/AU/V0LT.component" "$a/Standalone/V0LT.app" "$o/"
+            for b in "$o"/*.vst3 "$o"/*.component "$o"/*.app; do codesign --force --deep -s - "$b"; done
+            lipo -info "$o/V0LT.vst3/Contents/MacOS/V0LT"
+            cp README.md CHANGES.md "$o/"
+            ditto -c -k --sequesterRsrc --keepParent "$o" "dist/$o.zip"
+            # the installer: no xattr step (packaging/macos/build_pkg.sh)
+            packaging/macos/build_pkg.sh "$o" "dist/$o.pkg"
+          else
+            o="V0LT-$V-Linux-x64"
+            mkdir -p "$o"
+            cp -R "$a/VST3/V0LT.vst3" "$a/LV2/V0LT.lv2" "$a/Standalone/V0LT" "$o/"
+            cp README.md CHANGES.md "$o/"
+            tar czf "dist/$o.tar.gz" "$o"
+          fi
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: V0LT-${{ matrix.name }}
+          path: dist/*
+
+  release:
+    needs: [version, build]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      V: ${{ needs.version.outputs.version }}
+      WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_V0LT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: notes
+        shell: bash
+        run: |
+          awk -v v="$V" '$0 ~ "^## " { on = ($2 == v); next } on' CHANGES.md > notes.md || true
+          [ -s notes.md ] || echo "Version $V" > notes.md
+          cat notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: V0LT ${{ needs.version.outputs.version }}
+          body_path: notes.md
+          files: dist/*
+      # Discord: one line for people who don't know V0LT yet, then what is new, then the download
+      - name: Discord announcement
+        if: env.WEBHOOK != ''
+        shell: bash
+        run: |
+          NEW=$(sed '/^[[:space:]]*$/d' notes.md)
+          MSG=$(printf '**V0LT %s is out** - the Eurorack bridge: MIDI to calibrated CV, gates and clock through your DC-coupled interface (VST3, AU, LV2; Windows, macOS, Linux).\n\n%s\n\n**Download:** https://github.com/%s/releases/tag/v%s' \
+                "$V" "$NEW" "$GITHUB_REPOSITORY" "$V")
+          MSG=$(printf '%s' "$MSG" | head -c 1990)
+          jq -n --arg c "$MSG" '{content: $c, username: "V0LT", allowed_mentions: {parse: []}}' > payload.json
+          curl -fsS -H "Content-Type: application/json" -d @payload.json "$WEBHOOK"
