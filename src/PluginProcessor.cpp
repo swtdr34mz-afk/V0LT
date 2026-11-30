@@ -436,8 +436,10 @@ void V0ltProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuf
     engine.calDigital = calOut.load();
 
     /* the engine, in pieces as large as the buffers prepared */
-    if (outBuf.empty())
-        return;   /* (never prepared: nothing to put out) */
+    if (outBuf.empty()) {
+        buffer.clear();   /* (never prepared: nothing to put out) */
+        return;
+    }
     const int chunk = (int)outBuf[0].size();
     int done = 0, e0 = 0;
     std::vector<Event> &ev = events;

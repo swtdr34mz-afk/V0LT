@@ -4,6 +4,7 @@
  * processor's self test:
  *   V0ltShot out.png [scale]            the editor
  *   V0ltShot --zoom <prefix> [scale]    every section as the zoom shows it (<prefix>-out1.png ...)
+ *   V0ltShot --film <dir> [width]      the film's frames (four chapters, 16 s at 25 fps)
  *   V0ltShot --selftest                 the setups, MIDI to volts, ARM, the state's round trip, the layouts, and a whole
  *                                       calibration through the processor against a simulated interface and VCO */
 #include "PluginEditor.h"
@@ -221,11 +222,105 @@ static void prepareShow(V0ltProcessor &proc, int setup, bool cal)
     }
 }
 
+/* the film for the SWTD AUDIO page: four chapters of four seconds (25 frames a second) - pitch and gates, clocks,
+ * modulation, a calibration - as PNG frames into dir (ffmpeg makes the video) */
+static int film(const juce::String &dirName, int width)
+{
+    juce::File dir = juce::File::getCurrentWorkingDirectory().getChildFile(dirName);
+    dir.createDirectory();
+    juce::File(juce::SystemStats::getEnvironmentVariable("V0LT_CAL_FILE", {})).deleteFile();
+    V0ltProcessor proc;
+    proc.setPlayConfigDetails(2, 8, 48000.0, 480);
+    proc.prepareToPlay(48000.0, 480);
+    proc.setParam(proc.apvts.getParameter("arm"), 1.0f);
+    proc.setParam(proc.apvts.getParameter("run"), 1.0f);
+    proc.setParam(proc.apvts.getParameter("iface"), 0.0f);
+    std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
+    auto *ve = dynamic_cast<V0ltEditor *>(ed.get());
+    const int W = vui::Panel::W, H = vui::Panel::H + vui::Bar::H;
+    ed->setSize(W, H);
+    const float scale = (float)width / (float)W;
+    juce::AudioBuffer<float> buf(8, 480);
+    juce::MidiBuffer midi;
+    int frame = 0;
+    long long block = 0;
+    Vco vco;
+    vco.fs = 7.46;
+    double phase = 0.0;
+    float lastOut = 0.0f;
+    bool calStarted = false;
+    auto shoot = [&] {
+        ve->getPanel().poll();
+        auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, scale);
+        juce::File f = dir.getChildFile("f" + juce::String(frame).paddedLeft('0', 4) + ".png");
+        f.deleteFile();
+        juce::FileOutputStream os(f);
+        juce::PNGImageFormat().writeImageToStream(img, os);
+        ++frame;
+    };
+    const int arp[8] = {48, 55, 60, 63, 67, 72, 67, 63};
+    for (int fr = 0; fr < 400; ++fr) {
+        const int chapter = fr / 100, inCh = fr % 100;
+        if (inCh == 0) {
+            const int setups[4] = {0, 5, 6, 0};
+            proc.setCurrentProgram(setups[chapter]);
+            if (chapter == 3)
+                proc.calTarget.store(0);
+        }
+        /* a frame: 40 ms of audio, in 4 blocks of 10 ms */
+        for (int b = 0; b < 4; ++b, ++block) {
+            buf.clear();
+            midi.clear();
+            if (chapter == 0 && block % 15 == 0) {
+                int n = arp[(block / 15) % 8];
+                midi.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+                midi.addEvent(juce::MidiMessage::noteOn(1, n, (juce::uint8)(70 + (block / 15) % 4 * 15)), 1);
+            }
+            if (chapter == 0)
+                midi.addEvent(juce::MidiMessage::controllerEvent(1, 1, (int)(64 + 60 * std::sin(block * 0.02))), 2);
+            if (chapter == 2) {
+                midi.addEvent(juce::MidiMessage::controllerEvent(1, 74, (int)(64 + 60 * std::sin(block * 0.03))), 0);
+                midi.addEvent(juce::MidiMessage::controllerEvent(1, 71, (int)(64 + 60 * std::sin(block * 0.017 + 1.0))), 0);
+                midi.addEvent(juce::MidiMessage::pitchWheel(1, (int)(8192 + 6000 * std::sin(block * 0.05))), 0);
+                midi.addEvent(juce::MidiMessage::channelPressureChange(1, (int)(64 + 60 * std::sin(block * 0.023))), 0);
+            }
+            if (chapter == 3) {
+                if (!calStarted) {
+                    juce::String why;
+                    calStarted = proc.startCalibration(0, why);
+                }
+                /* (the calibration runs about three times faster than real time here, so it fits the chapter) */
+                for (int k = 0; k < 3; ++k) {
+                    double v = lastOut * vco.fs, f = vco.f0 * std::pow(2.0, v * 1.004 + 0.0012 * v * v);
+                    for (int i = 0; i < 480; ++i) {
+                        buf.setSample(0, i, (float)(0.4 * (2.0 * phase - 1.0)));
+                        phase += f / 48000.0;
+                        phase -= std::floor(phase);
+                    }
+                    proc.processBlock(buf, midi);
+                    midi.clear();
+                    lastOut = buf.getSample(0, 479);
+                    juce::Thread::sleep(1);
+                }
+                continue;
+            }
+            proc.processBlock(buf, midi);
+        }
+        shoot();
+    }
+    std::printf("film: %d frames in %s\n", frame, dir.getFullPathName().toRawUTF8());
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     if (argc > 1 && juce::String(argv[1]) == "--selftest")
         return selftest();
+    if (argc > 1 && juce::String(argv[1]) == "--film") {
+        setEnv("V0LT_CAL_FILE", juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("v0lt-film-cal.txt").getFullPathName());
+        return film(argc > 2 ? argv[2] : "film", argc > 3 ? juce::String(argv[3]).getIntValue() : 1280);
+    }
     setEnv("V0LT_CAL_FILE", juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("v0lt-shot-cal.txt").getFullPathName());
     juce::File(juce::SystemStats::getEnvironmentVariable("V0LT_CAL_FILE", {})).deleteFile();
     V0ltProcessor proc;
