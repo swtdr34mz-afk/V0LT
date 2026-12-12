@@ -250,6 +250,7 @@ jobs:
         if: env.WEBHOOK != ''
         shell: bash
         run: |
+          grep -q 'no-announce' notes.md && { echo 'no-announce: no post'; exit 0; }
           NEW=$(sed '/^[[:space:]]*$/d' notes.md)
           MSG=$(printf '**V0LT %s is out** - the Eurorack bridge: MIDI to calibrated CV, gates and clock through your DC-coupled interface (VST3, AU, LV2; Windows, macOS, Linux).\n\n%s\n\n**Download:** https://github.com/%s/releases/tag/v%s' \
                 "$V" "$NEW" "$GITHUB_REPOSITORY" "$V")
