@@ -4,6 +4,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 "## <the new number>". After the merge into main the release is made by itself (build.yml), the
 downloads are built into it, and the Discord post follows.
 
+## Unreleased
+
 ## 0.1.1
 <!-- no-announce -->
 Mac: the installer now puts the VST3 into VST3/SWTDR34MZ, next to the other swtdr34mz plugins, and removes an older copy lying directly in VST3.
