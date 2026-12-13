@@ -5,6 +5,7 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+- New look: dark glass panel with glowing dot-matrix headings, ring knobs and lit jacks, the same style as C0PYC4T and HERZRASEN. [minor]
 
 ## 0.1.1
 <!-- no-announce -->
