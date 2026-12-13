@@ -97,12 +97,12 @@ juce::Font font(float size, int weight = 1);   /* 0 medium, 1 semibold, 2 bold *
 /* the colours */
 namespace col
 {
-const juce::Colour PRINT(0xffe9e3d6);        /* the screen print: warm white */
-const juce::Colour PRINT_DIM(0xffa9a397);
-const juce::Colour ORANGE(0xffe2803a);       /* V0LT's orange: the outputs' boxes, the headings */
-const juce::Colour OLED(0xffd6ecff);         /* the displays: a cool white */
-const juce::Colour OLED_DIM(0xff6f8297);
-const juce::Colour OLED_HOT(0xffffb36b);
-const juce::Colour LED_GREEN(0xff4dff7a), LED_RED(0xffff3b2a), LED_ORANGE(0xffff8a1e), LED_AMBER(0xffffc23a);
+const juce::Colour PRINT(0xffe9eef0);        /* the print (glass look) */
+const juce::Colour PRINT_DIM(0xff8a929c);
+const juce::Colour ORANGE(0xff00d4ff);       /* the accent (glass cyan): headings, the outputs */
+const juce::Colour OLED(0xff7fe9ff);         /* the displays: a cool white */
+const juce::Colour OLED_DIM(0xff3f7f8f);
+const juce::Colour OLED_HOT(0xffffd84a);
+const juce::Colour LED_GREEN(0xff4dff7a), LED_RED(0xffff3b2a), LED_ORANGE(0xffc04dff), LED_AMBER(0xffffc23a);
 } // namespace col
 } // namespace vui
