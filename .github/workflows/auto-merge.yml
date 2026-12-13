@@ -5,6 +5,8 @@
 # (which releases when main has a version without a release yet).
 name: auto merge
 on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
   workflow_run:
     workflows: [build, Build]
     types: [completed]
@@ -12,11 +14,22 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
   actions: write
 
 jobs:
+  label:
+    # every PR of this repo gets the label "mac" when it opens: the Mac builds and the PR merges by itself when green
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f 'labels[]=mac' --silent
+
   merge:
-    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: merge when labelled and all builds passed
