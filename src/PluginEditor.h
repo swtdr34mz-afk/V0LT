@@ -7,6 +7,7 @@
  * ESC or a click beside it goes back. */
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "SwtdKofi.h"   /* (a copy of swtd-common's) */
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "ui/Panel.h"
@@ -19,9 +20,12 @@ public:
     static constexpr int H = 46;
     explicit Bar(V0ltProcessor &p) : proc(p)
     {
+        kofi.setBounds(1406, (H - 26) / 2, 26, 26);   /* Ko-fi: in front of SIZE */
+        addAndMakeVisible(kofi);
         timerCallback();
         startTimerHz(8);
     }
+    swtd::KofiButton kofi;
     void paint(juce::Graphics &) override;
     void mouseDown(const juce::MouseEvent &) override;
     void mouseMove(const juce::MouseEvent &) override { repaint(); }
