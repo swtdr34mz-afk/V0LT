@@ -20,7 +20,7 @@ public:
     static constexpr int H = 46;
     explicit Bar(V0ltProcessor &p) : proc(p)
     {
-        kofi.setBounds(1406, (H - 26) / 2, 26, 26);   /* Ko-fi: in front of SIZE */
+        kofi.setBounds(1416, (H - 26) / 2, 26, 26);   /* Ko-fi: in front of SIZE */
         addAndMakeVisible(kofi);
         timerCallback();
         startTimerHz(8);
