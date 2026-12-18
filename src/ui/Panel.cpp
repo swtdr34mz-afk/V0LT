@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (V0LT) */
 #include "Panel.h"
+#include "../SwtdGesture.h"
 #include "BinaryData.h"
 #include <cmath>
 #include "SwtdGlass.h"
@@ -181,7 +182,7 @@ struct Panel::Knob : juce::Component, juce::SettableTooltipClient
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         int n = nSteps();
-        float dir = w.deltaY > 0 ? 1.0f : -1.0f;
+        float dir = (float) swtd::wheelSteps(this, w);
         if (w.isReversed)
             dir = -dir;
         float v = n > 1 ? value + dir / (float)(n - 1) : value + dir * juce::jmax(0.01f, std::fabs(w.deltaY) * 0.25f);
