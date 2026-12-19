@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (V0LT) */
 #include "PluginProcessor.h"
+#include "SwtdGesture.h"
 
 using namespace volt;
 
@@ -219,9 +220,9 @@ void V0ltProcessor::setParam(juce::RangedAudioParameter *p, float plain)
 {
     if (p == nullptr)
         return;
-    p->beginChangeGesture();
+    swtd::gestureBegin(p);
     p->setValueNotifyingHost(p->convertTo0to1(plain));
-    p->endChangeGesture();
+    swtd::gestureEnd(p);
 }
 
 void V0ltProcessor::chooseMode(int j, int mode)
