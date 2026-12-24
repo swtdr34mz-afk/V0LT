@@ -5,6 +5,7 @@
 #include "BinaryData.h"
 #include <cmath>
 #include "SwtdGlass.h"
+#include "../SwtdPicture.h"
 
 using namespace volt;
 using dfui::shadowMargin;
@@ -1037,7 +1038,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         hot.push_back(k->getBounds().toFloat().getCentre());
     for (auto *b : buttons)
         hot.push_back(b->getBounds().toFloat().getCentre());
-    juce::Image pic(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(area.getWidth() * sc)), juce::jmax(1, (int)std::ceil(area.getHeight() * sc)), true);
+    juce::Image pic = swtd::picture(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(area.getWidth() * sc)), juce::jmax(1, (int)std::ceil(area.getHeight() * sc)), true);
     {
         /* the glass: a dark ground, every module a lit frame */
         juce::Graphics g(pic);
@@ -1046,7 +1047,7 @@ juce::Image Panel::makeBackground(juce::Rectangle<float> area, float sc)
         for (auto &m : modules)
             gl::frame(g, m.r.reduced(3.0f, 4.0f), "", m.r.getX() >= SYS_X - 1.0f ? gl::VIOLET : gl::CYAN);
     }
-    juce::Image ink(juce::Image::ARGB, pic.getWidth(), pic.getHeight(), true);
+    juce::Image ink = swtd::picture(juce::Image::ARGB, pic.getWidth(), pic.getHeight(), true);
     {
         juce::Graphics g(ink);
         g.addTransform(juce::AffineTransform::translation(-area.getX(), -area.getY()).scaled(sc));
