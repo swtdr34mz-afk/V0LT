@@ -6,6 +6,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include "../SwtdPicture.h"
 
 namespace dfui
 {
@@ -350,7 +351,7 @@ void drawDust(juce::Graphics &g, juce::Rectangle<float> area, int n, uint32_t se
 juce::Image renderGlass(float w, float h, float sc, uint32_t seed)
 {
     const int W = juce::jmax(2, (int)std::ceil(w * sc)), Hh = juce::jmax(2, (int)std::ceil(h * sc));
-    juce::Image img(juce::Image::ARGB, W, Hh, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, W, Hh, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     Rng rnd(seed);
     const float cx = rnd.range(0.55f, 0.75f) * w, cy = rnd.range(0.45f, 0.7f) * h, a = rnd.range(-0.6f, 0.6f);
@@ -379,7 +380,7 @@ juce::Image renderKnob(float d, KnobStyle style, uint32_t seed, float sc, float 
 {
     const float m = shadowMargin(d), full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
     const float ex = rnd.range(-0.012f, 0.012f), ey = rnd.range(-0.012f, 0.012f);
@@ -612,7 +613,7 @@ juce::Image renderRectButton(float w, float h, uint32_t seed, float sc, juce::Co
 {
     const float m = shadowMargin(h) + (litAmount > 0.0f ? h * 0.35f : 0.0f);
     const int SW = juce::jmax(4, (int)std::ceil((w + 2 * m) * sc)), SH = juce::jmax(4, (int)std::ceil((h + 2 * m) * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float cx = (float)SW * 0.5f, cy = (float)SH * 0.5f, U = sc;
     const float hw = w * 0.5f, hh = h * 0.5f, rad = h * 0.16f;
@@ -685,7 +686,7 @@ juce::Image renderRoundButton(float d, uint32_t seed, float sc, juce::Colour rin
 {
     const float m = shadowMargin(d) + d * 0.35f;
     const int S = juce::jmax(4, (int)std::ceil((d + 2 * m) * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
     Rng rnd(seed);
@@ -887,7 +888,7 @@ juce::Image renderToggle(float sc, int position, int positions, int variant, juc
 {
     const float WU = 40.0f, HU = 54.0f;                  /* the picture, in units; the switch at its centre */
     const int SW = juce::jmax(4, (int)std::ceil(WU * sc)), SH = juce::jmax(4, (int)std::ceil(HU * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     TgScene s;
     s.nutRot = 0.13f + 0.37f * (float)variant;
@@ -1001,7 +1002,7 @@ juce::Image renderKey(float w, float h, uint32_t seed, float sc, bool dark, floa
 {
     const float m = shadowMargin(h);
     const int SW = juce::jmax(4, (int)std::ceil((w + 2 * m) * sc)), SH = juce::jmax(4, (int)std::ceil((h + 2 * m) * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float cx = (float)SW * 0.5f, cy = (float)SH * 0.5f;
     const float hw = w * 0.5f, hh = h * 0.5f, rad = 2.2f;
@@ -1074,7 +1075,7 @@ juce::Image renderPad(float w, float h, uint32_t seed, float sc, float glow)
 {
     const float m = 6.0f;
     const int SW = juce::jmax(4, (int)std::ceil((w + 2 * m) * sc)), SH = juce::jmax(4, (int)std::ceil((h + 2 * m) * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float cx = (float)SW * 0.5f, cy = (float)SH * 0.5f;
     const float hw = w * 0.5f, hh = h * 0.5f;
@@ -1165,7 +1166,7 @@ juce::Image renderRack(float w, float h, float sc, const std::vector<RackModule>
     if (area.isEmpty())
         area = {0.0f, 0.0f, w, h};
     const int W = juce::jmax(4, (int)std::ceil(area.getWidth() * sc)), Hh = juce::jmax(4, (int)std::ceil(area.getHeight() * sc));
-    juce::Image img(juce::Image::RGB, W, Hh, false);
+    juce::Image img = swtd::picture(juce::Image::RGB, W, Hh, false);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const WearGrid wg(w, h, hot, 34.0f, 30.0f);
     const float cheek = RACK_CHEEK, railH = RACK_RAIL;
@@ -1292,7 +1293,7 @@ juce::Image renderScrew(float d, uint32_t seed, float sc)
 {
     const float m = shadowMargin(d) * 0.5f, full = d + 2.0f * m;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     Rng rnd(seed);
     const float c = (float)S * 0.5f, R = d * 0.5f * sc;
@@ -1368,7 +1369,7 @@ juce::Image renderJack(float sc, bool plugged, juce::Colour plug, uint32_t seed)
 {
     const float W = JACK_W, Hh = JACK_H;
     const int Wi = juce::jmax(4, (int)std::ceil(W * sc)), Hi = juce::jmax(4, (int)std::ceil(Hh * sc));
-    juce::Image img(juce::Image::ARGB, Wi, Hi, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, Wi, Hi, true);
     Rng rnd(seed);
     const float cx = W * 0.5f, cy = JACK_CY;
     const float kph = rnd.range(0.0f, 6.28f), tone = rnd.range(0.85f, 1.0f);
@@ -1430,7 +1431,7 @@ juce::Image renderJack(float sc, bool plugged, juce::Colour plug, uint32_t seed)
         return sway * t * t * bulge;
     };
     /* the cable (and its shadow on the panel), under the plug */
-    juce::Image cab(juce::Image::ARGB, Wi, Hi, true);
+    juce::Image cab = swtd::picture(juce::Image::ARGB, Wi, Hi, true);
     {
         juce::Image::BitmapData bd(cab, juce::Image::BitmapData::writeOnly);
         const uint32_t cs = seed * 3u + 1u;
@@ -1466,7 +1467,7 @@ juce::Image renderJack(float sc, bool plugged, juce::Colour plug, uint32_t seed)
         });
     }
     /* the plug's grip, end on: a moulded cylinder, ribbed round its side, its back a shallow dome */
-    juce::Image pl(juce::Image::ARGB, Wi, Hi, true);
+    juce::Image pl = swtd::picture(juce::Image::ARGB, Wi, Hi, true);
     {
         juce::Image::BitmapData bd(pl, juce::Image::BitmapData::writeOnly);
         parallelRows(Hi, [&](int y) {
@@ -1514,7 +1515,7 @@ juce::Image renderLed(float d, juce::Colour c, float level, float sc)
 {
     const float full = d * 3.2f;
     const int S = juce::jmax(4, (int)std::ceil(full * sc));
-    juce::Image img(juce::Image::ARGB, S, S, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, S, S, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float cc = (float)S * 0.5f, R = d * 0.5f * sc;
     level = clamp01(level);

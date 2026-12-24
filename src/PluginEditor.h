@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "ui/Panel.h"
+#include "SwtdPicture.h"
 
 namespace vui
 {
@@ -64,4 +65,5 @@ private:
     std::unique_ptr<szoom::Driver> zoom;
     juce::TooltipWindow tips{this, 700};
     bool sized = false;
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
 };
