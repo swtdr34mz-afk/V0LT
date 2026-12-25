@@ -157,9 +157,9 @@ V0ltEditor::V0ltEditor(V0ltProcessor &p) : AudioProcessorEditor(p), proc(p), pan
     auto area = juce::Rectangle<int>(0, 0, 1920, 1080);
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         area = d->userArea;
-    /* at most the screen; the very first time 90 % of its width or 85 % of its height */
+    /* at most the screen; the very first time its own size, smaller where that takes too much of the screen */
     double fit = juce::jlimit(0.4, 2.0, juce::jmin((area.getWidth() - 40) / W, (area.getHeight() - 90) / H));
-    double first = juce::jlimit(0.4, fit, juce::jmin(area.getWidth() * 0.9 / W, area.getHeight() * 0.85 / H));
+    double first = juce::jlimit(0.4, fit, juce::jmin(1.0, area.getWidth() * 0.78 / W, area.getHeight() * 0.74 / H));
     const double kept = (double)proc.uiScale.load();
     const bool keptSet = proc.uiScaleSet.load();
     setResizable(true, true);
