@@ -28,6 +28,7 @@ on:
         default: ''
 permissions:
   contents: write
+  actions: read       # (the quick build takes over what an earlier one compiled)
 
 # (a newer push to a pull request stops the older run)
 concurrency:
@@ -108,20 +109,30 @@ jobs:
 
       - name: dependencies (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq $LINUX_DEPS xvfb
+        uses: swtdr34mz-afk/swtd-common/.github/actions/apt@stable
+        with:
+          packages: ${{ env.LINUX_DEPS }} xvfb
+
+      - name: quick build (pull requests; a release is built as always)
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick@stable
 
       - name: configure
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "Linux" ]; then
-            cmake -B build -DCMAKE_BUILD_TYPE=Release -DV0LT_SNAPSHOT=ON
+            cmake -B build -DCMAKE_BUILD_TYPE=Release $QUICK -DV0LT_SNAPSHOT=ON
           else
-            cmake -B build -DCMAKE_BUILD_TYPE=Release
+            cmake -B build -DCMAKE_BUILD_TYPE=Release $QUICK
           fi
 
       - name: build
         shell: bash
         run: cmake --build build --config Release --parallel 4
+
+      - name: keep what was compiled
+        if: github.event_name == 'pull_request'
+        uses: swtdr34mz-afk/swtd-common/.github/actions/quick-keep@stable
 
       - name: self test (Linux)
         # the processor: the setups, MIDI to volts, ARM, the state's round trip, the layouts and a whole calibration
