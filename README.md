@@ -8,7 +8,7 @@ Spoken "volt", the 0 is a zero. Free, no account, no tracking.
 ![V0LT](docs/v0lt.png)
 
 **Download:** [Releases](https://github.com/swtdr34mz-afk/V0LT/releases) ·
-**Bugs & ideas:** [Discord](https://discord.gg/38wPnGZb7) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
+**Bugs & ideas:** [Discord](https://discord.gg/QEp8KqBcdG) · **Support:** [Ko-fi](https://ko-fi.com/swtdr34mz)
 
 VST3 for Windows, macOS and Linux · AU on the Mac (with an installer) · LV2 on Linux · standalone app on the Mac and Linux.
 Also in [P0RT4L](https://swtdr34mz-afk.github.io/#p0rt4l), the hub that installs and updates every SWTD AUDIO tool.
