@@ -5,6 +5,8 @@ The newest first. To release a new version: raise the number in VERSION and put 
 downloads are built into it, and the Discord post follows.
 
 ## Unreleased
+
+## 1.4
 - Closing the plugin window while a menu is open no longer risks a crash <!-- no-announce -->
 
 ## 1.3
